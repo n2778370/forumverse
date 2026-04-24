@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>ForumVerse - Mini Fórum Online</title>
+<meta name="description" content="ForumVerse: Fórum baseado em texto por comandos, VisualG, Mega Fórum em texto, comunidade Grande Gameplay.">
+<meta name="keywords" content="ForumVerse, Forum baseado em texto, Forum por comandos, Forum VisualG, Forum grande gameplay, Mega forum em texto, ForumVerse texto, ForumVerse forum">
+<style>
+body { font-family: Arial, sans-serif; background: #f0f0f0; padding: 20px; }
+#console { background: #fff; padding: 10px; border-radius: 5px; height: 400px; overflow-y: scroll; }
+#input { width: 80%; padding: 5px; }
+button { padding: 5px 10px; }
+.post { border: 1px solid #ccc; padding: 5px; margin: 5px 0; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<h1>ForumVerse - Mini Fórum Online</h1>
+<div id="console"></div>
+<input type="text" id="input" placeholder="Digite o comando..." onkeypress="verificarEnter(event)" />
+<button onclick="processarComando()">Enviar</button>
+
+<script>
+// Dados
+let usuarioLogado = null;
+let posts = JSON.parse(localStorage.getItem('posts') || '[]');
+let contas = JSON.parse(localStorage.getItem('contas') || '[]');
+const consoleDiv = document.getElementById('console');
+
+// Contas pré-definidas (Admin e contas ocultas)
+if(contas.length === 0){
+    contas = [
+        {usuario:"Administrador", email:"n2778370@gmail.com", senhaHash:btoa("palringo"), admin:true, id:9999, postsLidos:[]},
+        {usuario:"AtualizacoesDoForum", senhaHash:btoa("palringo"), admin:false, id:Math.floor(Math.random()*10000), postsLidos:[]},
+        {usuario:"AtualizacoesDaComunidade", senhaHash:btoa("palringo"), admin:false, id:Math.floor(Math.random()*10000), postsLidos:[]}
+    ];
+    localStorage.setItem('contas', JSON.stringify(contas));
+}
+
+// Funções
+function escrever(msg){
+    consoleDiv.innerHTML += msg + "<br>";
+    consoleDiv.scrollTop = consoleDiv.scrollHeight;
+}
+
+function verificarEnter(e){
+    if(e.key === "Enter") processarComando();
+}
+
+function salvarDados(){
+    localStorage.setItem('posts', JSON.stringify(posts));
+    localStorage.setItem('contas', JSON.stringify(contas));
+}
+
+function gerarID(){ return Math.floor(Math.random()*10000); }
+
+// Contador de posts não lidos
+function contarPostsNaoLidos() {
+    if(!usuarioLogado) return 0;
+    const naoLidos = posts.filter(p => !p.apagado && !usuarioLogado.postsLidos.includes(p.id));
+    return naoLidos.length;
+}
+
+function mostrarNotificacao() {
+    const qtd = contarPostsNaoLidos();
+    if(qtd > 0) escrever(`🔔 Você tem ${qtd} novo(s) post(s) não lido(s)!`);
+}
+
+// Inicialização
+window.onload = function() {
+    escrever("=== Bem-vindo ao ForumVerse! ===");
+    escrever("Digite 'forumcommands' para ver todos os comandos disponíveis.");
+    if(usuarioLogado) mostrarNotificacao();
+};
+
+function processarComando(){
+    const input = document.getElementById('input').value.trim();
+    document.getElementById('input').value = '';
+    if(!input) return;
+
+    switch(input.toLowerCase()){
+        case 'forumcommands':
+        case 'ajuda':
+            escrever("Comandos: criarconta, login, logincorp, logout, minhaconta, criarpost, listarposts, listartopicos, apagarpost, apagarconta, listarpessoas, pesquisa, contato, canaldoyoutube, sair");
+            break;
+        case 'criarconta':
+            criarContaPrompt();
+            break;
+        case 'login':
+            loginPrompt();
+            break;
+        case 'logincorp':
+            loginCorpPrompt();
+            break;
+        case 'logout':
+            if(usuarioLogado){ escrever("Você saiu da conta."); usuarioLogado=null;}
+            else escrever("Nenhum usuário está logado.");
+            break;
+        case 'minhaconta':
+            if(usuarioLogado){
+                escrever(`=== Minha Conta ===`);
+                escrever("Usuário: "+usuarioLogado.usuario);
+                escrever("Email: "+(usuarioLogado.email||"Etapa pulada"));
+                escrever("Admin: "+(usuarioLogado.admin?"Sim":"Não"));
+                escrever("ID: "+usuarioLogado.id);
+            } else escrever("Você precisa estar logado.");
+            break;
+        case 'criarpost':
+            if(usuarioLogado) criarPostPrompt();
+            else escrever("Você precisa logar primeiro.");
+            break;
+        case 'listartopicos':
+            escrever("Tópicos: Geral, Games, Tecnologia, Cultura, Diversão, Humor, Informática");
+            break;
+        case 'listarposts':
+            if(posts.length===0) escrever("Nenhum post publicado.");
+            else {
+                posts.forEach(p=>{
+                    if(!p.apagado){
+                        escrever(`Autor: ${p.autor} | Tópico: ${p.topico} | Texto: ${p.texto}`);
+                        if(!usuarioLogado.postsLidos.includes(p.id)) usuarioLogado.postsLidos.push(p.id);
+                    }
+                });
+                salvarDados();
+            }
+            break;
+        case 'apagarpost':
+            if(usuarioLogado) apagarPostPrompt();
+            else escrever("Você precisa logar primeiro.");
+            break;
+        case 'apagarconta':
+            if(usuarioLogado) apagarContaPrompt();
+            else escrever("Você precisa logar primeiro.");
+            break;
+        case 'listarpessoas':
+            const visiveis = contas.filter(c=>!c.admin && c.usuario!=="AtualizacoesDoForum" && c.usuario!=="AtualizacoesDaComunidade");
+            if(visiveis.length===0) escrever("Nenhum usuário público.");
+            else { escrever("=== Usuários criados ==="); visiveis.forEach(u=>escrever(u.usuario)); }
+            break;
+        case 'pesquisa':
+            pesquisaPrompt();
+            break;
+        case 'contato':
+            escrever("Me chama no n2778370@gmail.com (caso você esteja gravando um vídeo, não precisa censurar o email ok)");
+            break;
+        case 'canaldoyoutube':
+            escrever("youtube.com/@GrandeGameplayOficial");
+            break;
+        case 'sair':
+            escrever("Encerrando fórum. Até logo!");
+            break;
+        default:
+            escrever("Comando desconhecido. Digite 'forumcommands' para ajuda.");
+    }
+}
+
+// Funções auxiliares
+function criarContaPrompt(){
+    const usuario = prompt("Escolha seu nome de usuário:");
+    if(contas.some(c=>c.usuario === usuario)){ escrever("Usuário já existe."); return; }
+    let senha = prompt("Escolha sua senha (digite 'pular' para opcional):");
+    if(senha.toLowerCase() === 'pular') senha = '';
+    let email = prompt("Digite seu email (ou 'pular'):");
+    if(email.toLowerCase() === 'pular') email = '';
+    let telefone = prompt("Digite seu telefone (ou 'pular'):");
+    if(telefone.toLowerCase() === 'pular') telefone = '';
+    const id = gerarID();
+    const novaConta = {usuario, senhaHash:btoa(senha), email, telefone, admin:false, id, postsLidos:[]};
+    contas.push(novaConta);
+    salvarDados();
+    usuarioLogado = novaConta;
+    escrever(`Conta criada com sucesso! Bem-vindo, ${usuarioLogado.usuario}!`);
+    escrever(`Seu ID é ${id}. Por favor, anote no papel!`);
+}
+
+function loginPrompt(){
+    const u = prompt("Digite seu usuário:");
+    const conta = contas.find(c=>c.usuario===u);
+    if(!conta){ escrever(`Usuário ${u} não existe.`); return; }
+    const s = prompt("Senha:");
+    if(s !== atob(conta.senhaHash)){ escrever("Senha incorreta."); return; }
+    usuarioLogado = conta;
+    escrever(`Login concluído! Bem-vindo(a), ${conta.usuario}`);
+    mostrarNotificacao();
+}
+
+function loginCorpPrompt(){
+    const u = prompt("Digite seu usuário:");
+    const s = prompt("Senha:");
+    const conta = contas.find(c=>c.usuario===u);
+    if(u==="TOPSECRET" && s==="FBI"){ usuarioLogado = {usuario:u, admin:true, postsLidos:[]}; escrever("Login Corporativo realizado com sucesso!"); return; }
+    escrever("Usuário ou senha incorreto para logincorp.");
+}
+
+function criarPostPrompt(){
+    const topico = prompt("Escolha um tópico: Geral, Games, Tecnologia, Cultura, Diversão, Humor, Informática");
+    const texto = prompt("Digite o texto do post:");
+    const id = gerarID();
+    posts.push({id, autor: usuarioLogado.usuario, topico, texto, apagado:false});
+    salvarDados();
+    escrever(`Publicado! Seu ID de post é ${id}.`);
+}
+
+function apagarPostPrompt(){
+    const pid = parseInt(prompt("Digite o ID do post:"));
+    const post = posts.find(p=>p.id===pid);
+    if(!post){ escrever("err.ElementID.PostNotFound.404"); return; }
+    if(usuarioLogado.admin || post.autor===usuarioLogado.usuario){
+        const c = prompt("Tem certeza que deseja apagar? (sim/nao)");
+        if(c.toLowerCase()==='sim'){ post.apagado=true; salvarDados(); escrever("Post apagado com sucesso!");}
+        else escrever("Cancelado.");
+    } else escrever("Você não tem permissão para apagar este post.");
+}
+
+function apagarContaPrompt(){
+    if(!usuarioLogado.admin){ escrever("Apenas o Administrador pode apagar contas."); return; }
+    const cid = parseInt(prompt("Digite o ID da conta a apagar:"));
+    const conta = contas.find(c=>c.id===cid);
+    if(!conta){ escrever("ID não encontrado."); return; }
+    const c = prompt("Tem certeza que deseja apagar esta conta? (sim/nao)");
+    if(c.toLowerCase()==='sim'){ 
+        if(conta.admin) escrever("Não é possível apagar o Administrador principal.");
+        else { 
+            const idx = contas.indexOf(conta);
+            contas.splice(idx,1); 
+            salvarDados();
+            escrever(`Conta ${conta.usuario} apagada com sucesso!`);
+        }
+    } else escrever("Cancelado.");
+}
+
+function pesquisaPrompt(){
+    const b = prompt("Digite palavra-chave para buscar posts:");
+    const encontrados = posts.filter(p=>!p.apagado && (p.texto.includes(b)||p.topico.includes(b)));
+    if(encontrados.length===0) escrever("Nenhum post encontrado.");
+    else{ escrever("=== Posts encontrados ==="); encontrados.forEach(p=>escrever(`Autor: ${p.autor} | Texto: ${p.texto}`)); }
+}
+</script>
+
+</body>
+</html>
